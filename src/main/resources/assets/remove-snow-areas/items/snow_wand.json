@@ -1,0 +1,6 @@
+{
+	"model": {
+		"type": "minecraft:model",
+		"model": "remove-snow-areas:item/snow_wand"
+	}
+}

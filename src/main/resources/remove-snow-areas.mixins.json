@@ -1,0 +1,15 @@
+{
+	"required": true,
+	"package": "dev.cracken90.removesnowareas.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"mixins": [
+		"ServerLevelSnowMixin",
+		"NaturalSpawnerMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

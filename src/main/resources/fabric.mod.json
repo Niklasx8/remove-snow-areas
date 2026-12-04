@@ -1,0 +1,34 @@
+{
+	"schemaVersion": 1,
+	"id": "remove-snow-areas",
+	"version": "${version}",
+	"name": "Remove Snow Areas",
+	"description": "Clears lying snow in selected areas and permanently prevents new snow accumulation and natural mob spawns in those zones.",
+	"authors": [
+		"90cracken"
+	],
+	"license": "MIT",
+	"icon": "assets/remove-snow-areas/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"dev.cracken90.removesnowareas.RemoveSnowAreas"
+		],
+		"client": [
+			"dev.cracken90.removesnowareas.client.RemoveSnowAreasClient"
+		]
+	},
+	"mixins": [
+		"remove-snow-areas.mixins.json",
+		{
+			"config": "remove-snow-areas.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.1.2",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

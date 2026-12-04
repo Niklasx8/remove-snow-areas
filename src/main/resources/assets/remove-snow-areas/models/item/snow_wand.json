@@ -1,0 +1,6 @@
+{
+	"parent": "minecraft:item/handheld",
+	"textures": {
+		"layer0": "remove-snow-areas:item/snow_wand"
+	}
+}
