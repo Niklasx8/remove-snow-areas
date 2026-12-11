@@ -41,7 +41,7 @@ public class SnowWandItem extends Item {
 		if (!player.isShiftKeyDown()) {
 			FIRST_POS.put(player.getUUID(), clickedPos);
 			serverPlayer.sendSystemMessage(
-					Component.literal("§b[SnowControl] §fPos 1 gesetzt: §e" + clickedPos.getX() + ", " + clickedPos.getZ() + " §7(Shift + Rechtsklick für Pos 2)"),
+					Component.literal("§b[SnowControl] §fPos 1 gesetzt: §e" + clickedPos.getX() + ", " + clickedPos.getY() + ", " + clickedPos.getZ() + " §7(Shift + Rechtsklick für Pos 2)"),
 					true
 			);
 			serverLevel.playSound(null, clickedPos, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.6f, 1.2f);
@@ -55,13 +55,26 @@ public class SnowWandItem extends Item {
 				return InteractionResult.FAIL;
 			}
 
+			// maxY + 1 damit Schnee, der direkt auf den markierten Bodenblöcken liegt, automatisch mit eingeschlossen ist
+			int minY = Math.min(pos1.getY(), clickedPos.getY());
+			int maxY = Math.max(pos1.getY(), clickedPos.getY()) + 1;
+
 			SnowControlData data = SnowControlData.get(serverLevel);
 			String zoneName = data.generateNextZoneName();
-			SnowControlData.Zone zone = data.addZone(zoneName, pos1.getX(), pos1.getZ(), clickedPos.getX(), clickedPos.getZ(), true);
-			int removed = SnowControlData.clearExistingSnow(serverLevel, zone.minX(), zone.minZ(), zone.maxX(), zone.maxZ());
+			SnowControlData.Zone zone = data.addZone(
+					zoneName,
+					pos1.getX(), minY, pos1.getZ(),
+					clickedPos.getX(), maxY, clickedPos.getZ(),
+					true
+			);
+			int removed = SnowControlData.clearExistingSnow(
+					serverLevel,
+					zone.minX(), zone.minY(), zone.minZ(),
+					zone.maxX(), zone.maxY(), zone.maxZ()
+			);
 
 			serverPlayer.sendSystemMessage(
-					Component.literal("§a[SnowControl] §fZone §e" + zone.name() + " §fgeschützt! §b" + removed + " §fSchneeschichten geräumt."),
+					Component.literal("§a[SnowControl] §f3D-Zone §e" + zone.name() + " §f(Y " + zone.minY() + "–" + zone.maxY() + ") geschützt! §b" + removed + " §fSchneeschichten geräumt."),
 					true
 			);
 			serverLevel.playSound(null, clickedPos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0f, 1.0f);

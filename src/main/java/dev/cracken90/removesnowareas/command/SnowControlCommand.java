@@ -25,24 +25,28 @@ public class SnowControlCommand {
 				.then(Commands.literal("add")
 						.then(Commands.argument("name", StringArgumentType.word())
 								.then(Commands.argument("x1", IntegerArgumentType.integer())
-										.then(Commands.argument("z1", IntegerArgumentType.integer())
-												.then(Commands.argument("x2", IntegerArgumentType.integer())
-														.then(Commands.argument("z2", IntegerArgumentType.integer())
-																.executes(ctx -> createZone(
-																		ctx.getSource(),
-																		StringArgumentType.getString(ctx, "name"),
-																		IntegerArgumentType.getInteger(ctx, "x1"),
-																		IntegerArgumentType.getInteger(ctx, "z1"),
-																		IntegerArgumentType.getInteger(ctx, "x2"),
-																		IntegerArgumentType.getInteger(ctx, "z2")
-																))))))))
+										.then(Commands.argument("y1", IntegerArgumentType.integer())
+												.then(Commands.argument("z1", IntegerArgumentType.integer())
+														.then(Commands.argument("x2", IntegerArgumentType.integer())
+																.then(Commands.argument("y2", IntegerArgumentType.integer())
+																		.then(Commands.argument("z2", IntegerArgumentType.integer())
+																				.executes(ctx -> createZone(
+																						ctx.getSource(),
+																						StringArgumentType.getString(ctx, "name"),
+																						IntegerArgumentType.getInteger(ctx, "x1"),
+																						IntegerArgumentType.getInteger(ctx, "y1"),
+																						IntegerArgumentType.getInteger(ctx, "z1"),
+																						IntegerArgumentType.getInteger(ctx, "x2"),
+																						IntegerArgumentType.getInteger(ctx, "y2"),
+																						IntegerArgumentType.getInteger(ctx, "z2")
+																				))))))))))
 				.then(Commands.literal("pos1")
 						.executes(ctx -> {
 							ServerPlayer player = ctx.getSource().getPlayerOrException();
 							BlockPos pos = player.blockPosition();
 							POS1_MAP.put(player.getUUID(), pos);
 							ctx.getSource().sendSuccess(
-									() -> Component.literal("§b[SnowControl] §fPos 1 gesetzt: §e" + pos.getX() + ", " + pos.getZ()),
+									() -> Component.literal("§b[SnowControl] §fPos 1 gesetzt: §e" + pos.getX() + ", " + pos.getY() + ", " + pos.getZ()),
 									false
 							);
 							return 1;
@@ -60,7 +64,8 @@ public class SnowControlCommand {
 									return createZone(
 											ctx.getSource(),
 											StringArgumentType.getString(ctx, "name"),
-											p1.getX(), p1.getZ(), p2.getX(), p2.getZ()
+											p1.getX(), Math.min(p1.getY(), p2.getY()), p1.getZ(),
+											p2.getX(), Math.max(p1.getY(), p2.getY()) + 1, p2.getZ()
 									);
 								})))
 				.then(Commands.literal("remove")
@@ -88,7 +93,11 @@ public class SnowControlCommand {
 										ctx.getSource().sendFailure(Component.literal("§cZone '" + name + "' nicht gefunden."));
 										return 0;
 									}
-									int removed = SnowControlData.clearExistingSnow(level, zone.minX(), zone.minZ(), zone.maxX(), zone.maxZ());
+									int removed = SnowControlData.clearExistingSnow(
+											level,
+											zone.minX(), zone.minY(), zone.minZ(),
+											zone.maxX(), zone.maxY(), zone.maxZ()
+									);
 									ctx.getSource().sendSuccess(
 											() -> Component.literal("§a[SnowControl] §b" + removed + " §fSchneeschichten in §e" + zone.name() + " §fgeräumt."),
 											false
@@ -118,10 +127,10 @@ public class SnowControlCommand {
 								ctx.getSource().sendSuccess(() -> Component.literal("§7Keine SnowControl-Zonen aktiv."), false);
 								return 1;
 							}
-							ctx.getSource().sendSuccess(() -> Component.literal("§b[SnowControl] Aktive Zonen:"), false);
+							ctx.getSource().sendSuccess(() -> Component.literal("§b[SnowControl] Aktive 3D-Zonen:"), false);
 							for (var z : zones) {
 								ctx.getSource().sendSuccess(() -> Component.literal(
-										" §7- §e" + z.name() + " §f(" + z.minX() + "," + z.minZ() + " bis " + z.maxX() + "," + z.maxZ() + ") §7[Mob-Schutz: " + (z.blockMobSpawns() ? "AN" : "AUS") + "]"
+										" §7- §e" + z.name() + " §f(" + z.minX() + "," + z.minY() + "," + z.minZ() + " bis " + z.maxX() + "," + z.maxY() + "," + z.maxZ() + ") §7[Mob-Schutz: " + (z.blockMobSpawns() ? "AN" : "AUS") + "]"
 								), false);
 							}
 							return 1;
@@ -129,14 +138,18 @@ public class SnowControlCommand {
 		);
 	}
 
-	private static int createZone(CommandSourceStack source, String name, int x1, int z1, int x2, int z2) {
+	private static int createZone(CommandSourceStack source, String name, int x1, int y1, int z1, int x2, int y2, int z2) {
 		ServerLevel level = source.getLevel();
 		SnowControlData data = SnowControlData.get(level);
-		SnowControlData.Zone zone = data.addZone(name, x1, z1, x2, z2, true);
+		SnowControlData.Zone zone = data.addZone(name, x1, y1, z1, x2, y2, z2, true);
 
-		int removed = SnowControlData.clearExistingSnow(level, zone.minX(), zone.minZ(), zone.maxX(), zone.maxZ());
+		int removed = SnowControlData.clearExistingSnow(
+				level,
+				zone.minX(), zone.minY(), zone.minZ(),
+				zone.maxX(), zone.maxY(), zone.maxZ()
+		);
 		source.sendSuccess(() -> Component.literal(
-				"§a[SnowControl] §fZone §e" + zone.name() + " §ferstellt & §b" + removed + " §fSchneeschichten geräumt."
+				"§a[SnowControl] §f3D-Zone §e" + zone.name() + " §f(Y " + zone.minY() + "–" + zone.maxY() + ") erstellt & §b" + removed + " §fSchneeschichten geräumt."
 		), false);
 		return 1;
 	}

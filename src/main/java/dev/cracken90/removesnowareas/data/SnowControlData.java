@@ -6,7 +6,6 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 
@@ -17,18 +16,22 @@ import java.util.Map;
 
 public class SnowControlData extends SavedData {
 
-	public record Zone(String name, int minX, int minZ, int maxX, int maxZ, boolean blockMobSpawns) {
+	public record Zone(String name, int minX, int minY, int minZ, int maxX, int maxY, int maxZ, boolean blockMobSpawns) {
 		public static final Codec<Zone> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 				Codec.STRING.fieldOf("name").forGetter(Zone::name),
 				Codec.INT.fieldOf("minX").forGetter(Zone::minX),
+				Codec.INT.optionalFieldOf("minY", -64).forGetter(Zone::minY),
 				Codec.INT.fieldOf("minZ").forGetter(Zone::minZ),
 				Codec.INT.fieldOf("maxX").forGetter(Zone::maxX),
+				Codec.INT.optionalFieldOf("maxY", 320).forGetter(Zone::maxY),
 				Codec.INT.fieldOf("maxZ").forGetter(Zone::maxZ),
 				Codec.BOOL.optionalFieldOf("blockMobSpawns", true).forGetter(Zone::blockMobSpawns)
 		).apply(instance, Zone::new));
 
-		public boolean containsXZ(int x, int z) {
-			return x >= minX && x <= maxX && z >= minZ && z <= maxZ;
+		public boolean contains(BlockPos pos) {
+			return pos.getX() >= minX && pos.getX() <= maxX
+					&& pos.getY() >= minY && pos.getY() <= maxY
+					&& pos.getZ() >= minZ && pos.getZ() <= maxZ;
 		}
 	}
 
@@ -58,12 +61,14 @@ public class SnowControlData extends SavedData {
 		return level.getDataStorage().computeIfAbsent(TYPE);
 	}
 
-	public Zone addZone(String name, int x1, int z1, int x2, int z2, boolean blockMobSpawns) {
+	public Zone addZone(String name, int x1, int y1, int z1, int x2, int y2, int z2, boolean blockMobSpawns) {
 		int minX = Math.min(x1, x2);
 		int maxX = Math.max(x1, x2);
+		int minY = Math.min(y1, y2);
+		int maxY = Math.max(y1, y2);
 		int minZ = Math.min(z1, z2);
 		int maxZ = Math.max(z1, z2);
-		Zone zone = new Zone(name, minX, minZ, maxX, maxZ, blockMobSpawns);
+		Zone zone = new Zone(name, minX, minY, minZ, maxX, maxY, maxZ, blockMobSpawns);
 		zones.put(name.toLowerCase(), zone);
 		setDirty();
 		return zone;
@@ -92,7 +97,7 @@ public class SnowControlData extends SavedData {
 	public String removeZoneAt(BlockPos pos) {
 		for (var it = zones.entrySet().iterator(); it.hasNext(); ) {
 			var entry = it.next();
-			if (entry.getValue().containsXZ(pos.getX(), pos.getZ())) {
+			if (entry.getValue().contains(pos)) {
 				String removedName = entry.getValue().name();
 				it.remove();
 				setDirty();
@@ -106,7 +111,7 @@ public class SnowControlData extends SavedData {
 		Zone old = zones.get(name.toLowerCase());
 		if (old == null) return null;
 		boolean next = !old.blockMobSpawns();
-		zones.put(name.toLowerCase(), new Zone(old.name(), old.minX(), old.minZ(), old.maxX(), old.maxZ(), next));
+		zones.put(name.toLowerCase(), new Zone(old.name(), old.minX(), old.minY(), old.minZ(), old.maxX(), old.maxY(), old.maxZ(), next));
 		setDirty();
 		return next;
 	}
@@ -117,7 +122,7 @@ public class SnowControlData extends SavedData {
 
 	public boolean isSnowBlocked(BlockPos pos) {
 		for (Zone zone : zones.values()) {
-			if (zone.containsXZ(pos.getX(), pos.getZ())) {
+			if (zone.contains(pos)) {
 				return true;
 			}
 		}
@@ -126,20 +131,21 @@ public class SnowControlData extends SavedData {
 
 	public boolean isMobSpawnBlocked(BlockPos pos) {
 		for (Zone zone : zones.values()) {
-			if (zone.blockMobSpawns() && zone.containsXZ(pos.getX(), pos.getZ())) {
+			if (zone.blockMobSpawns() && zone.contains(pos)) {
 				return true;
 			}
 		}
 		return false;
 	}
 
-	public static int clearExistingSnow(ServerLevel level, int minX, int minZ, int maxX, int maxZ) {
+	public static int clearExistingSnow(ServerLevel level, int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
 		int count = 0;
+		int clampedMinY = Math.max(minY, level.getMinY());
+		int clampedMaxY = Math.min(maxY, level.getMaxY());
 		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 		for (int x = minX; x <= maxX; x++) {
 			for (int z = minZ; z <= maxZ; z++) {
-				int topY = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
-				for (int y = level.getMinY(); y <= topY + 2; y++) {
+				for (int y = clampedMinY; y <= clampedMaxY; y++) {
 					pos.set(x, y, z);
 					if (level.getBlockState(pos).is(Blocks.SNOW)) {
 						level.removeBlock(pos, false);
